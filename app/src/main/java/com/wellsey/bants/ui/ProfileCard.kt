@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -109,6 +110,28 @@ fun ProfileCardView(
                     fontSize = 14.sp, color = b.onCard,
                     modifier = Modifier.padding(top = 6.dp).fillMaxWidth().background(b.outline.copy(alpha = 0.12f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                 )
+            }
+            p.activity?.let { a ->
+                CardHeading(if (a.kind == "game") "PLAYING A GAME" else "LISTENING TO ${a.name.uppercase()}")
+                Row(
+                    Modifier.fillMaxWidth().background(b.outline.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (a.art != null) {
+                        AsyncImage(
+                            model = a.art, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(if (a.kind == "game") 110.dp else 52.dp, 52.dp).clip(RoundedCornerShape(8.dp)),
+                        )
+                    } else {
+                        Text(if (a.kind == "game") "🎮" else "🎵", fontSize = 28.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (a.kind == "game") a.name else a.details.ifBlank { a.name }, fontWeight = FontWeight.Bold, color = b.onCard, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (a.kind == "music" && a.state.isNotBlank()) Text("by ${a.state}", fontSize = 13.sp, color = b.onCard, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(com.wellsey.bants.data.Activities.since(a), fontSize = 12.sp, color = b.muted)
+                    }
+                }
             }
             if (p.bio.isNotBlank()) {
                 CardHeading("ABOUT ME")

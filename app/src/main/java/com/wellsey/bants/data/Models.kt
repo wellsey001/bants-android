@@ -28,6 +28,20 @@ data class User(
     /** Your own sounds for joining and leaving voice channels (only on your own profile). */
     val joinSound: String? = null,
     val leaveSound: String? = null,
+    /** What they're playing or listening to (from the Windows/Linux app), while online. */
+    val activity: Activity? = null,
+)
+
+/** "Playing Rocket League" or "Listening to Spotify", like Discord. */
+@Serializable
+data class Activity(
+    val kind: String,
+    val name: String,
+    val details: String = "",
+    val state: String = "",
+    val startedAt: Long = 0,
+    val appId: Long? = null,
+    val art: String? = null,
 )
 
 /** A name in a chosen font, optionally in one colour or a two-colour gradient. */

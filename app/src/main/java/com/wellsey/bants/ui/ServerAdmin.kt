@@ -142,7 +142,9 @@ private fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
                 if (m.user.id == s.ownerId) Text(" 👑", fontSize = 13.sp)
                 if (m.timeoutUntil != null) Text(" ⏳", fontSize = 13.sp)
             }
-            Text("@${m.user.username}", fontSize = 13.sp, color = b.muted, maxLines = 1)
+            val live by com.wellsey.bants.data.Activities.live.collectAsState()
+            val act = com.wellsey.bants.data.Activities.line(if (live.containsKey(m.user.id)) live[m.user.id] else m.activity)
+            Text(act.ifEmpty { "@${m.user.username}" }, fontSize = 13.sp, color = b.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

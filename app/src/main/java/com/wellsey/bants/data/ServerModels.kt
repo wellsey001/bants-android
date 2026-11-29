@@ -211,6 +211,7 @@ data class ServerMember(
     val joinedAt: Long = 0,
     val timeoutUntil: Long? = null,
     val online: Boolean = false,
+    val activity: Activity? = null,
 )
 
 @Serializable
@@ -344,6 +345,7 @@ data class ShownProfile(
     val decoration: String? = null,
     val effect: String? = null,
     val nameStyle: NameStyle? = null,
+    val activity: Activity? = null,
 )
 
 fun ServerMember.shown() = ShownProfile(
@@ -362,6 +364,7 @@ fun ServerMember.shown() = ShownProfile(
     decoration = user.decoration,
     effect = user.profileEffect,
     nameStyle = user.nameStyle,
+    activity = Activities.of(user.id, activity),
 )
 
 /** Someone's picture in a server: their server avatar if they've set one. */

@@ -297,11 +297,14 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
     val peer = conv.peer(myId)
     val title = conv.title(myId)
     val typers = typingMap[convId].orEmpty().filter { it != myId }
+    val liveActivity by com.wellsey.bants.data.Activities.live.collectAsState()
+    val peerActivity = peer?.let { if (liveActivity.containsKey(it.id)) liveActivity[it.id] else it.activity }
     val subtitle = when {
         typers.isNotEmpty() && conv.isGroup -> typers.mapNotNull { id ->
             conv.members.firstOrNull { it.user.id == id }?.user?.displayName
         }.joinToString() + " typing…"
         typers.isNotEmpty() -> "typing…"
+        peer != null && peer.online == true && peerActivity != null -> com.wellsey.bants.data.Activities.line(peerActivity)
         peer != null -> lastSeenLabel(peer)
         else -> conv.members.joinToString { if (it.user.id == myId) "You" else it.user.displayName }
     }

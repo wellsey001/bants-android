@@ -1103,6 +1103,7 @@ object Bants {
                         }))
                     }
                 }
+                "activity" -> Activities.set(ev.long("userId"), ev["activity"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { decode<Activity>(it) })
                 "typing" -> setTyping(ev.long("conversationId"), ev.long("userId"), ev.bool("typing") ?: true)
                 "presence" -> {
                     val online = ev.bool("online") ?: false
