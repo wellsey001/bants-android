@@ -1,5 +1,13 @@
 package com.wellsey.bants.ui
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.input.pointer.pointerInput
 import com.wellsey.bants.data.shownAvatar
 
 import androidx.compose.foundation.background
@@ -84,26 +92,7 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
     if (s == null) return
     val b = LocalBants.current
 
-    // Hoisted roles get their own section, like Discord. Everyone else is split into online and offline.
-    val sections = remember(s, list) {
-        val members = list.orEmpty()
-        val hoisted = s.roles.filter { it.hoist && !it.isDefault }.sortedByDescending { it.position }
-        val placed = mutableSetOf<Long>()
-        val out = mutableListOf<Pair<String, List<ServerMember>>>()
-        for (r in hoisted) {
-            val inIt = members.filter { it.user.id !in placed && r.id in it.roleIds }
-            if (inIt.isNotEmpty()) {
-                out += r.name to inIt.sortedBy { it.shownName().lowercase() }
-                placed += inIt.map { it.user.id }
-            }
-        }
-        val rest = members.filter { it.user.id !in placed }
-        val on = rest.filter { it.online }.sortedBy { it.shownName().lowercase() }
-        val off = rest.filter { !it.online }.sortedBy { it.shownName().lowercase() }
-        if (on.isNotEmpty()) out += "Online" to on
-        if (off.isNotEmpty()) out += "Offline" to off
-        out
-    }
+    val sections = remember(s, list) { memberSections(s, list.orEmpty()) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChunkyTopBar("Members", nav)
@@ -115,7 +104,7 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 40.dp)) {
             sections.forEach { (title, people) ->
                 item(key = "h-$title") {
-                    Text("${title.uppercase()} — ${people.size}", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp))
+                    Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp))
                 }
                 items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m) { selected = m } }
             }
@@ -125,12 +114,16 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
 }
 
 @Composable
-private fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
+internal fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
     val b = LocalBants.current
     val roles = s.roles.filter { it.id in m.roleIds && !it.isDefault }.sortedByDescending { it.position }
     val nameColour = roles.firstOrNull { it.colour != null }?.let { roleColour(it) }
+    val owner = m.user.id == s.ownerId
     Row(
-        Modifier.fillMaxWidth().bouncyClickable(squash = 0.03f, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .then(if (owner) Modifier.background(BantsYellow.copy(alpha = 0.25f), RoundedCornerShape(12.dp)) else Modifier)
+            .bouncyClickable(squash = 0.03f, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp)
+            .alpha(if (m.online) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(m.user.displayName, m.shownAvatar, size = 42.dp, online = m.online)
@@ -139,7 +132,7 @@ private fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(m.shownName(), fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = nameColour ?: b.onCard, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 RoleIconBadge(roles.firstOrNull { it.iconEmoji != null || it.iconMedia != null })
-                if (m.user.id == s.ownerId) Text(" 👑", fontSize = 13.sp)
+                if (m.user.id == s.ownerId) Text(" $OWNER_MARK", fontSize = 13.sp)
                 if (m.timeoutUntil != null) Text(" ⏳", fontSize = 13.sp)
             }
             val live by com.wellsey.bants.data.Activities.live.collectAsState()
@@ -496,5 +489,76 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), color = if (enabled) LocalBants.current.onCard else LocalBants.current.muted)
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+    }
+}
+
+
+/** The mark next to whoever made the server. Cheeky, like Bants. */
+const val OWNER_MARK = "😛"
+
+private const val CREATOR = "Server creator"
+
+/** Sections in order: whoever made the server, hoisted roles (online people), then online and offline. */
+internal fun memberSections(s: BantsServer, members: List<ServerMember>): List<Pair<String, List<ServerMember>>> {
+    val placed = mutableSetOf<Long>()
+    val out = mutableListOf<Pair<String, List<ServerMember>>>()
+    members.firstOrNull { it.user.id == s.ownerId }?.let { out += CREATOR to listOf(it); placed += it.user.id }
+    for (r in s.roles.filter { it.hoist && !it.isDefault }.sortedByDescending { it.position }) {
+        val inIt = members.filter { it.online && it.user.id !in placed && r.id in it.roleIds }
+        if (inIt.isNotEmpty()) {
+            out += r.name to inIt.sortedBy { it.shownName().lowercase() }
+            placed += inIt.map { it.user.id }
+        }
+    }
+    val rest = members.filter { it.user.id !in placed }
+    val on = rest.filter { it.online }.sortedBy { it.shownName().lowercase() }
+    val off = rest.filter { !it.online }.sortedBy { it.shownName().lowercase() }
+    if (on.isNotEmpty()) out += "Online" to on
+    if (off.isNotEmpty()) out += "Offline" to off
+    return out
+}
+
+internal fun sectionTitle(title: String, count: Int) = if (title == CREATOR) title.uppercase() else "${title.uppercase()} — $count"
+
+/** The server's member list, sliding in from the right-hand side over a channel. */
+@Composable
+fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, onClose: () -> Unit, onPick: (Long) -> Unit) {
+    val b = LocalBants.current
+    androidx.activity.compose.BackHandler(enabled = open) { onClose() }
+    androidx.compose.animation.AnimatedVisibility(open, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { onClose() } })
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        androidx.compose.animation.AnimatedVisibility(
+            open,
+            enter = androidx.compose.animation.slideInHorizontally { it },
+            exit = androidx.compose.animation.slideOutHorizontally { it },
+        ) {
+            val sections = remember(s, members) { memberSections(s, members) }
+            Column(
+                Modifier.fillMaxHeight().width(300.dp).background(MaterialTheme.colorScheme.background)
+                    .border(2.5.dp, b.outline)
+                    .pointerInput(Unit) {
+                        // Swipe right to put it away.
+                        var dx = 0f
+                        detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx > 80f) onClose() }) { _, d -> dx += d }
+                    },
+            ) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${members.count { it.online }} online", fontWeight = FontWeight.ExtraBold, color = b.onCard)
+                    Text(" · ${members.size} member${if (members.size == 1) "" else "s"}", color = b.muted, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
+                }
+                if (members.isEmpty()) Text("Loading…", color = b.muted, modifier = Modifier.padding(16.dp))
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 40.dp)) {
+                    sections.forEach { (title, people) ->
+                        item(key = "h-$title") {
+                            Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
+                        }
+                        items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m) { onPick(m.user.id) } }
+                    }
+                }
+            }
+        }
     }
 }

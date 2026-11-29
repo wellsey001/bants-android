@@ -2,6 +2,7 @@
 
 package com.wellsey.bants.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.wellsey.bants.data.isSticker
 
 import androidx.compose.foundation.border
@@ -153,6 +154,7 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
     var editing by remember { mutableStateOf<ChannelMessage?>(null) }
     var picking by remember { mutableStateOf<ChannelMessage?>(null) }
     var profileOf by remember { mutableStateOf<Long?>(null) }
+    var membersOpen by rememberSaveable { mutableStateOf(false) }
     var superPick by remember { mutableStateOf(false) }
     // Super reactions burst where they land (yours and everyone else's).
     var burst by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
@@ -246,6 +248,7 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
         field = TextFieldValue("")
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChunkyTopBar(if (channel.type == "thread" || channel.type == "voice") channel.name else "#${channel.name}", nav) {
             if (channel.type == "text" || channel.type == "announcement") {
@@ -253,6 +256,7 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
             }
             CatchUpButton(true, channelId, if (channel.type == "voice" || channel.type == "thread") channel.name else "#${channel.name}")
             ChunkyIconButton(Icons.Default.PushPin, "Pinned messages", { pinsOpen = true })
+            ChunkyIconButton(Icons.Default.People, "Members", { membersOpen = !membersOpen }, fill = if (membersOpen) BantsYellow else LocalBants.current.card)
         }
         if (channel.topic.isNotBlank()) {
             Text(channel.topic, fontSize = 13.sp, color = b.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp))
@@ -473,6 +477,9 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
             }
         }
     }
+    // The member list slides in from the right, over the chat.
+    MemberPanel(server, members, membersOpen, onClose = { membersOpen = false }) { profileOf = it }
+    }
 
     profileOf?.let { uid -> ProfileSheet(server.id, uid, nav) { profileOf = null } }
     if (polling) PollDialog(channelId) { polling = false }
@@ -690,7 +697,7 @@ private fun ChannelMessageRow(
                             modifier = Modifier.weight(1f, fill = false).clickable(enabled = m.author != null && m.author.bot != true) { m.author?.let { onProfile(it.id) } },
                         )
                         RoleIconBadge(m.author?.let { Servers.roleIcon(server.id, it.id) })
-                        if (m.author?.id == server.ownerId) Text(" 👑", fontSize = 13.sp)
+                        if (m.author?.id == server.ownerId) Text(" $OWNER_MARK", fontSize = 13.sp)
                         if (m.author?.bot == true) Text(" BOT ", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White,
                             modifier = Modifier.padding(start = 4.dp).background(BantsPurple, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp))
                         Spacer(Modifier.width(8.dp))
