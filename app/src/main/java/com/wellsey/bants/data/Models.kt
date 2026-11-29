@@ -205,6 +205,8 @@ data class ServerInfo(
     val setupNeeded: Boolean = false,
     /** The name its owner gave it. */
     val serverName: String = "",
+    /** Translate, Catch me up, voice notes as text: on if the server's owner set up an AI. */
+    val ai: AiFeatures = AiFeatures(),
 )
 
 @Serializable

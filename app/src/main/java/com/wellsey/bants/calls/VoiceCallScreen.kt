@@ -2,6 +2,7 @@
 
 package com.wellsey.bants.calls
 
+import kotlinx.serialization.json.put
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -178,6 +179,7 @@ fun VoiceCallScreen(c: CallUi, status: String, onOpenChat: () -> Unit) {
     // If whoever was focused leaves or stops sharing, go back to the grid.
     val focused = tiles.firstOrNull { it.key == focus }
     var more by remember { mutableStateOf(false) }
+    var watchLink by remember { mutableStateOf<String?>(null) }
 
     @Composable
     fun Tile(t: StageTile, modifier: Modifier, small: Boolean = false) {
@@ -224,7 +226,15 @@ fun VoiceCallScreen(c: CallUi, status: String, onOpenChat: () -> Unit) {
             ChunkyIconButton(Icons.AutoMirrored.Filled.Chat, "Open the voice channel's chat", onOpenChat, fill = Color.White, tint = BantsInk, size = 46.dp)
         }
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp)) {
+        // An activity (a video or a game) takes the big space; everyone shrinks to a strip under it.
+        val together by com.wellsey.bants.data.Fun.together.collectAsState()
+        val activity = together?.let { com.wellsey.bants.data.Fun.activeFor(channel?.id) }
+        if (activity != null) {
+            com.wellsey.bants.ui.TogetherPanel(activity, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp))
+            Row(Modifier.fillMaxWidth().height(96.dp).padding(start = 10.dp, end = 10.dp, top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.forEach { Tile(it, Modifier.width(110.dp).fillMaxHeight(), small = true) }
+            }
+        } else BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp)) {
             val portrait = maxHeight > maxWidth
             val gap = 8.dp
             when {
@@ -366,6 +376,16 @@ fun VoiceCallScreen(c: CallUi, status: String, onOpenChat: () -> Unit) {
                         text = { Text("Show everyone") }, leadingIcon = { Icon(Icons.Default.GridView, null) },
                         onClick = { more = false; focus = null },
                     )
+                    if (channel != null) com.wellsey.bants.ui.ActivityMenuItems { pick ->
+                        more = false
+                        when (pick) {
+                            "watch" -> watchLink = "watch"
+                            "queue" -> watchLink = "queue"
+                            "trivia" -> com.wellsey.bants.data.Fun.send("together.trivia.start") { put("rounds", 10) }
+                            "draw" -> com.wellsey.bants.data.Fun.send("together.draw.start")
+                            "stop" -> com.wellsey.bants.data.Fun.send("together.stop")
+                        }
+                    }
                 }
             }
             ChunkyIconButton(Icons.Default.CallEnd, "Leave voice", { CallManager.hangUp() }, fill = BantsPink, tint = BantsInk, size = sz)
@@ -373,6 +393,7 @@ fun VoiceCallScreen(c: CallUi, status: String, onOpenChat: () -> Unit) {
     }
 
     volumeFor?.let { t -> VolumeDialog(t.userId, t.name) { volumeFor = null } }
+    watchLink?.let { kind -> com.wellsey.bants.ui.WatchLinkDialog(kind == "queue") { watchLink = null } }
     if (soundboard && channel != null) com.wellsey.bants.ui.SoundboardSheet(channel.serverId, onManage = {
         soundboard = false
         toast(context, "Manage sounds from the server's menu → Soundboard")

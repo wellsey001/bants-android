@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -250,6 +251,7 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
             if (channel.type == "text" || channel.type == "announcement") {
                 ChunkyIconButton(Icons.Default.Forum, "Threads", { threadsOpen = true })
             }
+            CatchUpButton(true, channelId, if (channel.type == "voice" || channel.type == "thread") channel.name else "#${channel.name}")
             ChunkyIconButton(Icons.Default.PushPin, "Pinned messages", { pinsOpen = true })
         }
         if (channel.topic.isNotBlank()) {
@@ -415,9 +417,15 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
                     }
                     return@Column
                 }
+                ScheduledBanner(null, channelId)
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Bottom) {
                     if (editing == null && channel.type != "thread" && text.isEmpty() && pendingGif == null) {
                         ChunkyIconButton(Icons.Default.Poll, "Make a poll", { polling = true }, size = 44.dp, shadow = 2.dp, modifier = Modifier.padding(bottom = 7.dp))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    // Typing: ⏰ sends it later instead.
+                    if (editing == null && text.isNotBlank() && pendingGif == null) {
+                        ScheduleButton(null, channelId, "#${channel.name}", text, onScheduled = { field = TextFieldValue("") }, modifier = Modifier.padding(bottom = 7.dp))
                         Spacer(Modifier.width(6.dp))
                     }
                     if (editing == null) {
@@ -576,6 +584,8 @@ private fun ChannelMessageRow(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
+    val aiFeatures by com.wellsey.bants.data.Fun.ai.collectAsState()
+    val translations by com.wellsey.bants.data.Fun.translations.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     var reactors by remember { mutableStateOf<String?>(null) } // which emoji's "who reacted" is open
     reactors?.let { start ->
@@ -700,11 +710,13 @@ private fun ChannelMessageRow(
                     )
                 }
                 if (m.editedAt != null) Text("(edited)", fontSize = 11.sp, color = b.muted)
+                if (m.body.isNotEmpty()) TranslationUnder(true, m.id)
                 m.attachments.forEach { a ->
                     if (m.isSticker) {
                         AsyncImage(model = mediaUrl(a.id), contentDescription = "Sticker", contentScale = ContentScale.Fit, modifier = Modifier.padding(top = 4.dp).size(150.dp))
                     } else if (a.mime.startsWith("audio/")) {
                         ChannelVoice(a)
+                        VoiceNoteText(a.id)
                     } else if (a.mime.startsWith("image/")) {
                         AsyncImage(
                             model = mediaUrl(a.id),
@@ -770,6 +782,13 @@ private fun ChannelMessageRow(
             }
             if (perms.has(Perm.SEND_MESSAGES)) {
                 DropdownMenuItem(text = { Text("Reply") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Reply, null) }, onClick = { menu = false; onReply(m) })
+            }
+            if (aiFeatures.translate && m.body.isNotEmpty() && m.id > 0) {
+                val shown = translations["s${m.id}"]?.open == true
+                DropdownMenuItem(text = { Text(if (shown) "Hide translation" else "Translate") }, leadingIcon = { Icon(Icons.Default.Translate, null) }, onClick = {
+                    menu = false
+                    com.wellsey.bants.data.Fun.translate(true, m.id)
+                })
             }
             DropdownMenuItem(text = { Text("Copy text") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = {
                 menu = false

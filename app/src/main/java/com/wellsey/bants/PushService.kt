@@ -25,6 +25,15 @@ class PushService : FirebaseMessagingService() {
                 Bants.removeMessages(convId, setOf(id))
                 return
             }
+            // Read on another device: tidy away the notification here.
+            "read" -> {
+                data["conversationId"]?.toLongOrNull()?.let { Notifications.cancel(applicationContext, it) }
+                return
+            }
+            "channel_read" -> {
+                data["channelId"]?.toLongOrNull()?.let { Notifications.cancelChannel(applicationContext, it) }
+                return
+            }
             "missed_call" -> {
                 if (!Bants.inForeground) Notifications.showMissedCall(applicationContext, data)
                 return

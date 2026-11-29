@@ -241,6 +241,10 @@ object Notifications {
             .forEach { manager.cancel(it.tag, it.id) }
     }
 
+    fun cancelChannel(context: Context, channelId: Long) {
+        NotificationManagerCompat.from(context).cancel(500_000 + channelId.toInt())
+    }
+
     fun cancel(context: Context, conversationId: Long) {
         NotificationManagerCompat.from(context).cancel(conversationId.toInt())
     }

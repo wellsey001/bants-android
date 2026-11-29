@@ -254,6 +254,7 @@ object Bants {
         val info = api.get<ServerInfo>("/api/server")
         if (info.maxUploadBytes > 0) maxUploadBytes = info.maxUploadBytes
         gifsAvailable.value = info.gifs
+        Fun.ai.value = info.ai
         return info
     }
 
@@ -1071,6 +1072,7 @@ object Bants {
     private fun handle(ev: JsonObject) {
         val type = ev.str("type") ?: return
         try {
+            Fun.onEvent(type, ev)
             when (type) {
                 "ready" -> scope.launch {
                     runCatching { refreshAll() }
@@ -1096,6 +1098,11 @@ object Bants {
                     val userId = ev.long("userId")
                     val read = ev.long("lastRead")
                     val delivered = ev.long("lastDelivered")
+                    // You read it on another device: take its notification away here too.
+                    if (userId == myId) {
+                        val before = conversations.value[convId]?.members?.firstOrNull { it.user.id == myId }?.lastRead ?: 0
+                        if (read > before) com.wellsey.bants.Notifications.cancel(appContext, convId)
+                    }
                     conversations.update { all ->
                         val c = all[convId] ?: return@update all
                         all + (convId to c.copy(members = c.members.map {

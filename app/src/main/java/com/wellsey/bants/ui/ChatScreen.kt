@@ -81,6 +81,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -186,6 +187,7 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
     var forwarding by remember { mutableStateOf<Message?>(null) }
     var infoFor by remember { mutableStateOf<Message?>(null) }
     var pollOpen by remember { mutableStateOf(false) }
+    var scheduling by remember { mutableStateOf(false) }
     var locationOpen by remember { mutableStateOf(false) }
     // Re-read the chat's look whenever you come back to it (e.g. from the wallpaper screen).
     val chatStyle = remember(convId, nav.current) { ChatStyle.load(convId) }
@@ -390,6 +392,8 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
                         }
                     }
                 }
+                CatchUpButton(false, convId, title, fill = Color.White, tint = BantsInk, size = 42.dp)
+                Spacer(Modifier.width(8.dp))
                 if (peer != null || conv.isGroup) {
                     ChunkyIconButton(Icons.Default.Call, "Voice call", { startCall(false) }, fill = Color.White, tint = BantsInk, size = 42.dp)
                     Spacer(Modifier.width(8.dp))
@@ -477,6 +481,7 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
                             }
                         }
                     }
+                    ScheduledBanner(convId, null)
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Bottom) {
                         if (editing == null && !recording) {
                             Box {
@@ -512,6 +517,14 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
                                         onClick = {
                                             attachOpen = false
                                             pollOpen = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Schedule a message") },
+                                        leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null) },
+                                        onClick = {
+                                            attachOpen = false
+                                            scheduling = true
                                         },
                                     )
                                 }
@@ -675,6 +688,10 @@ fun ChatScreen(convId: Long, nav: Navigator, jumpTo: Long? = null) {
     forwarding?.let { m -> ForwardSheet(m, myId) { forwarding = null } }
     infoFor?.let { m -> conv?.let { c -> MessageInfoDialog(m, c) { infoFor = null } } }
     if (locationOpen) LocationSheet(convId) { locationOpen = false }
+    if (scheduling) ScheduleDialog(convId, null, title, text, onDismiss = { scheduling = false }) {
+        scheduling = false
+        field = TextFieldValue("")
+    }
     if (pollOpen) {
         PollDialog(onDismiss = { pollOpen = false }) { q, options, multi ->
             pollOpen = false
@@ -820,6 +837,8 @@ private fun MessageBubble(
 ) {
     val mine = m.senderId == myId
     var menu by remember { mutableStateOf(false) }
+    val aiFeatures by com.wellsey.bants.data.Fun.ai.collectAsState()
+    val translations by com.wellsey.bants.data.Fun.translations.collectAsState()
     var reactors by remember { mutableStateOf<String?>(null) } // which emoji's "who reacted" is open
     reactors?.let { start ->
         ReactorsSheet(
@@ -949,13 +968,19 @@ private fun MessageBubble(
                                     .size(150.dp)
                                     .chunky(RoundedCornerShape(22.dp), b.card, b.outline, shadow = 3.dp),
                             )
-                            "audio" -> AudioBubble(m, ink, if (mine) ReadTick else MaterialTheme.colorScheme.primary)
+                            "audio" -> {
+                                AudioBubble(m, ink, if (mine) ReadTick else MaterialTheme.colorScheme.primary)
+                                VoiceNoteText(m.media)
+                            }
                             "video" -> VideoTile(m, ink, onVideo, onLongPress = openMenu)
                             "file" -> FileTile(m, ink, onLongPress = openMenu)
                             "poll" -> PollBubble(m, conv, myId, ink, enabled = canInteract)
                             "location" -> LocationBubble(m, mine, ink, onLongPress = openMenu)
                         }
-                        if (m.body.isNotEmpty() && m.kind != "poll" && m.kind != "location") MessageText(m, conv, myId, ink)
+                        if (m.body.isNotEmpty() && m.kind != "poll" && m.kind != "location") {
+                            MessageText(m, conv, myId, ink)
+                            TranslationUnder(false, m.id)
+                        }
                         m.meta?.preview?.let { LinkPreviewCard(it, mine, onLongPress = openMenu) }
                     }
                     Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -1015,6 +1040,14 @@ private fun MessageBubble(
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null) },
                         onClick = { menu = false; onReply() },
                     )
+                    if (aiFeatures.translate && m.body.isNotEmpty() && m.kind == "text" && m.id > 0) {
+                        val shown = translations["c${m.id}"]?.open == true
+                        DropdownMenuItem(
+                            text = { Text(if (shown) "Hide translation" else "Translate") },
+                            leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                            onClick = { menu = false; com.wellsey.bants.data.Fun.translate(false, m.id) },
+                        )
+                    }
                     if (canSaveSticker) {
                         DropdownMenuItem(
                             text = { Text("Save sticker") },
