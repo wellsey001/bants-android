@@ -17,6 +17,10 @@ data class ServerRole(
     val isDefault: Boolean = false,
     val iconEmoji: String? = null,
     val iconMedia: String? = null,
+    /** Where it sits in the member list when it's a category (hoisted); null = by hierarchy. */
+    val listOrder: Int? = null,
+    /** The emoji on its member-list heading: a normal one or a custom-emoji token. */
+    val listEmoji: String? = null,
 )
 
 @Serializable
@@ -93,6 +97,10 @@ data class BantsServer(
     val rulesAccepted: Boolean = true,
     /** The server's own invite name, which never runs out. */
     val vanity: String? = null,
+    /** The member list's fixed sections: server creator, everyone else online, offline. */
+    val memberList: MemberListConfig = MemberListConfig(),
+    /** Pictures for custom emojis used on the member list's headings. */
+    val listEmojis: List<CustomEmoji> = emptyList(),
     val inviteBackground: String? = null,
 )
 
@@ -372,3 +380,14 @@ val ServerMember.shownAvatar: String? get() = serverProfile.avatar ?: user.avata
 
 /** A sticker sent into a channel (drawn big, with no frame). */
 val ChannelMessage.isSticker: Boolean get() = meta?.get("sticker")?.toString() == "true"
+
+
+@Serializable
+data class ListSection(val label: String = "", val emoji: String? = null)
+
+@Serializable
+data class MemberListConfig(
+    val owner: ListSection = ListSection("Server creator"),
+    val online: ListSection = ListSection("Online"),
+    val offline: ListSection = ListSection("Offline"),
+)

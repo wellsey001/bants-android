@@ -93,6 +93,9 @@ class Api(private val session: Session) {
     suspend inline fun <reified T> patch(path: String, obj: JsonObject): T =
         json.decodeFromString<T>(raw("PATCH", path, body(obj)))
 
+    suspend inline fun <reified T> put(path: String, obj: JsonObject): T =
+        json.decodeFromString<T>(raw("PUT", path, body(obj)))
+
     suspend inline fun <reified T> delete(path: String, obj: JsonObject? = null): T =
         json.decodeFromString<T>(raw("DELETE", path, obj?.let { body(it) }))
 
