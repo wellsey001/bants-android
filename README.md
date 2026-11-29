@@ -41,6 +41,13 @@ The app checks for new versions itself and offers to install them.
 - Soundboard (favourite sounds work in any server), join and leave sounds, per-channel voice quality
 - Stage channels: moderators speak, everyone else listens and can raise a hand
 
+**Extras**
+- Schedule a message to send later (Attach → Schedule in chats, ⏰ as you type in servers). The server sends it, even if your phone's off
+- Notifications for a chat disappear once you've read it on another device
+- Activities in voice channels (⋯ menu): watch YouTube together in sync, Trivia and Draw & guess
+- "Listen along" on someone's Spotify activity
+- If your server has an AI set up: Translate a message (long-press), ✨ Catch me up on a busy chat, and 📝 Show text on voice notes
+
 **Profiles**
 - Avatars and banners (GIFs move), bio and pronouns
 - Profile themes, avatar decorations, profile effects and name styles
