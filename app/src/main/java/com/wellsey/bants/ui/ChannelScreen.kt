@@ -476,6 +476,7 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
                 }
             }
         }
+    }
     // The member list slides in from the right, over the chat.
     MemberPanel(server, members, membersOpen, onClose = { membersOpen = false }) { profileOf = it }
     }
