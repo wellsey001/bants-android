@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.filled.Info
@@ -816,6 +817,18 @@ private fun MessageBubble(
 ) {
     val mine = m.senderId == myId
     var menu by remember { mutableStateOf(false) }
+    var reactors by remember { mutableStateOf<String?>(null) } // which emoji's "who reacted" is open
+    reactors?.let { start ->
+        ReactorsSheet(
+            m.reactions.map { ReactionGroup(it.emoji, it.userIds, it.superIds) }, start.ifEmpty { null }, m.emojis.associateBy { it.id },
+            person = { id ->
+                val u = conv.members.firstOrNull { it.user.id == id }?.user
+                val real = u?.displayName ?: "Someone"
+                Reactor(if (id == myId) "You" else real, real, u?.avatar)
+            },
+            onDismiss = { reactors = null },
+        )
+    }
     var dragX by remember { mutableFloatStateOf(0f) }
     val shownX by animateFloatAsState(dragX, label = "swipe")
     val canInteract = !m.deleted && !m.pending && !m.failed
@@ -1014,6 +1027,13 @@ private fun MessageBubble(
                         onClick = { menu = false; onForward() },
                     )
                 }
+                if (m.reactions.isNotEmpty() && !m.deleted) {
+                    DropdownMenuItem(
+                        text = { Text("View reactions") },
+                        leadingIcon = { Icon(Icons.Default.People, contentDescription = null) },
+                        onClick = { menu = false; reactors = "" },
+                    )
+                }
                 if (mine && canInteract) {
                     DropdownMenuItem(
                         text = { Text("Info") },
@@ -1061,7 +1081,7 @@ private fun MessageBubble(
                     Box(
                         Modifier
                             .then(if (r.superIds.isNotEmpty()) Modifier.border(3.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(BantsPurple, BantsPink)), RoundedCornerShape(50)) else Modifier)
-                            .chunkyClickable(RoundedCornerShape(50), if (reactedByMe) BantsYellow else b.card, b.outline, shadow = 0.dp, border = 2.dp) { onReact(r.emoji) },
+                            .chunkyClickable(RoundedCornerShape(50), if (reactedByMe) BantsYellow else b.card, b.outline, shadow = 0.dp, border = 2.dp, onLongClick = { reactors = r.emoji }, onLongClickLabel = "See who reacted") { onReact(r.emoji) },
                     ) {
                         Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             EmojiGlyph(r.emoji, size = 18.dp, fontSize = 14.sp, lookup = m.emojis.associateBy { it.id })

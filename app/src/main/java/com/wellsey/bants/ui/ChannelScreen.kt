@@ -66,6 +66,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddReaction
@@ -576,6 +577,18 @@ private fun ChannelMessageRow(
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var reactors by remember { mutableStateOf<String?>(null) } // which emoji's "who reacted" is open
+    reactors?.let { start ->
+        ReactorsSheet(
+            m.reactions.map { ReactionGroup(it.emoji, it.userIds, it.superIds) }, start.ifEmpty { null }, m.emojis.associateBy { it.id },
+            person = { id ->
+                val mem = members.firstOrNull { it.user.id == id }
+                val real = mem?.shownName() ?: "Someone"
+                Reactor(if (id == myId) "You" else real, real, mem?.shownAvatar)
+            },
+            onDismiss = { reactors = null },
+        )
+    }
     fun act(block: suspend () -> Unit) {
         menu = false
         scope.launch { runCatching { block() }.onFailure { toast(context, it.message) } }
@@ -712,7 +725,7 @@ private fun ChannelMessageRow(
                             Row(
                                 Modifier
                                     .then(if (r.superIds.isNotEmpty()) Modifier.border(3.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(BantsPurple, BantsPink)), RoundedCornerShape(50)) else Modifier)
-                                    .chunkyClickable(RoundedCornerShape(50), if (iReacted) BantsYellow else b.card, b.outline, shadow = 0.dp, border = 2.dp) {
+                                    .chunkyClickable(RoundedCornerShape(50), if (iReacted) BantsYellow else b.card, b.outline, shadow = 0.dp, border = 2.dp, onLongClick = { reactors = r.emoji }, onLongClickLabel = "See who reacted") {
                                         scope.launch { runCatching { Servers.toggleReaction(m, r.emoji) }.onFailure { toast(context, it.message) } }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -752,6 +765,9 @@ private fun ChannelMessageRow(
             HorizontalDivider()
             DropdownMenuItem(text = { Text("More reactions") }, leadingIcon = { Icon(Icons.Default.AddReaction, null) }, onClick = { menu = false; onReactMore(m) })
             DropdownMenuItem(text = { Text("Super reaction ✨") }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) }, onClick = { menu = false; onSuperReact(m) })
+            if (m.reactions.isNotEmpty()) {
+                DropdownMenuItem(text = { Text("View reactions") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menu = false; reactors = "" })
+            }
             if (perms.has(Perm.SEND_MESSAGES)) {
                 DropdownMenuItem(text = { Text("Reply") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Reply, null) }, onClick = { menu = false; onReply(m) })
             }
