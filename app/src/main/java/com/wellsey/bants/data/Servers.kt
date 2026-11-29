@@ -514,10 +514,14 @@ object Servers {
         api.patch<ServerRole>("/api/roles/$roleId", buildJsonObject { put("name", name) })
     }
 
-    suspend fun saveMemberList(serverId: Long, order: List<Long>, label: String) {
+    suspend fun saveMemberList(serverId: Long, order: List<Long>, emojis: Map<Long, String?>, fixed: MemberListConfig) {
+        fun section(x: ListSection) = buildJsonObject { put("label", x.label.trim()); if (x.emoji == null) put("emoji", JsonNull) else put("emoji", x.emoji) }
         api.put<JsonObject>("/api/servers/$serverId/member-list", buildJsonObject {
             put("order", kotlinx.serialization.json.JsonArray(order.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-            put("label", label)
+            put("emojis", buildJsonObject { emojis.forEach { (id, e) -> if (e == null) put(id.toString(), JsonNull) else put(id.toString(), e) } })
+            put("owner", section(fixed.owner))
+            put("online", section(fixed.online))
+            put("offline", section(fixed.offline))
         })
         runCatching { refreshServer(serverId) }
     }

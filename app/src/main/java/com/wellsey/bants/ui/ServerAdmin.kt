@@ -71,6 +71,7 @@ import com.wellsey.bants.data.BantsServer
 import com.wellsey.bants.data.Perm
 import com.wellsey.bants.data.ServerMember
 import com.wellsey.bants.data.ServerRole
+import com.wellsey.bants.data.ListSection
 import com.wellsey.bants.data.Servers
 import com.wellsey.bants.data.has
 import com.wellsey.bants.data.shownName
@@ -106,11 +107,9 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 40.dp)) {
-            sections.forEach { (title, people) ->
-                item(key = "h-$title") {
-                    Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp))
-                }
-                items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m, nav) { selected = m } }
+            sections.forEach { x ->
+                item(key = "h-${x.kind}-${x.title}") { SectionHeading(s, x, Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp), 13.sp) }
+                items(x.people, key = { "${x.kind}-${x.title}-${it.user.id}" }) { m -> MemberRow(s, m, nav) { selected = m } }
             }
         }
     }
@@ -173,17 +172,21 @@ internal fun MemberRow(s: BantsServer, m: ServerMember, nav: Navigator? = null, 
     if (categories) CategoriesDialog(s) { categories = false }
 }
 
-/** Categories in the member list: add, rename, remove and put in order. */
+/** Categories in the member list: add, rename, emoji, remove and put in order; rename the fixed sections. */
 @Composable
 fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
-    data class Cat(val id: Long?, val name: String, val was: String, val colour: Long?)
+    data class Cat(val id: Long?, val name: String, val was: String, val colour: Long?, val emoji: String?)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val b = LocalBants.current
-    var cats by remember { mutableStateOf(Servers.categories(s).map { Cat(it.id, it.name, it.name, it.colour) }) }
-    var label by remember { mutableStateOf(s.memberListLabel) }
+    val myEmojis by com.wellsey.bants.data.Emojis.mine.collectAsState()
+    val lookup = remember(s, myEmojis) { (s.listEmojis + s.emojis + myEmojis).associateBy { it.id } }
+    var cats by remember { mutableStateOf(Servers.categories(s).map { Cat(it.id, it.name, it.name, it.colour, it.listEmoji) }) }
+    var fixed by remember { mutableStateOf(s.memberList) }
     var newName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // Which section's emoji is being picked: "c<index>", "owner", "online" or "offline".
+    var picking by remember { mutableStateOf<String?>(null) }
     fun same(a: String, c: String) = a.trim().equals(c.trim(), ignoreCase = true)
     fun add(n: String) {
         val name = n.trim()
@@ -191,32 +194,59 @@ fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
         newName = ""
         if (cats.any { same(it.name, name) }) { toast(context, "$name is already a category"); return }
         val r = s.roles.firstOrNull { !it.isDefault && same(it.name, name) }
-        cats = cats + (if (r != null) Cat(r.id, r.name, r.name, r.colour) else Cat(null, name, name, null))
+        cats = cats + (if (r != null) Cat(r.id, r.name, r.name, r.colour, r.listEmoji) else Cat(null, name, name, null, null))
     }
     fun move(i: Int, by: Int) {
         val j = i + by
         if (j !in cats.indices) return
         cats = cats.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
     }
+    @Composable
+    fun EmojiBox(emoji: String?, key: String) {
+        Box(
+            Modifier.size(38.dp).border(2.dp, b.outline, RoundedCornerShape(10.dp)).bouncyClickable(onLongClick = {
+                // Long-press takes it off.
+                when {
+                    key == "owner" -> fixed = fixed.copy(owner = fixed.owner.copy(emoji = null))
+                    key == "online" -> fixed = fixed.copy(online = fixed.online.copy(emoji = null))
+                    key == "offline" -> fixed = fixed.copy(offline = fixed.offline.copy(emoji = null))
+                    else -> { val i = key.drop(1).toInt(); cats = cats.toMutableList().also { it[i] = it[i].copy(emoji = null) } }
+                }
+            }) { picking = key },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (emoji != null) EmojiGlyph(emoji, size = 22.dp, fontSize = 18.sp, lookup = lookup) else Text("+😀", fontSize = 11.sp, color = b.muted)
+        }
+        Spacer(Modifier.width(6.dp))
+    }
+    @Composable
+    fun FixedRow(key: String, x: ListSection, placeholder: String, hint: String, set: (ListSection) -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (key == "owner") { Text(OWNER_MARK, fontSize = 16.sp); Spacer(Modifier.width(4.dp)) }
+            EmojiBox(x.emoji, key)
+            OutlinedTextField(x.label, { set(x.copy(label = it.take(40))) }, placeholder = { Text(placeholder) }, supportingText = { Text(hint) }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Member list categories") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Categories are roles shown as their own section. Put them in the order you want; people show under the highest one they have, while they're online.", fontSize = 13.sp, color = b.muted)
-                Text("$OWNER_MARK Server creator · always at the top", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Categories are roles shown as their own section. Put them in order, rename anything, and tap +😀 to give a section an emoji (your custom ones too; long-press to remove it).", fontSize = 13.sp, color = b.muted)
+                FixedRow("owner", fixed.owner, "Server creator", "Always at the top") { fixed = fixed.copy(owner = it) }
                 cats.forEachIndexed { i, c ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).background(c.colour?.let { Color(0xFF000000 or it) } ?: b.muted, CircleShape))
-                        Spacer(Modifier.width(6.dp))
+                        EmojiBox(c.emoji, "c$i")
                         OutlinedTextField(c.name, { v -> cats = cats.toMutableList().also { it[i] = c.copy(name = v.take(100)) } }, singleLine = true, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { move(i, -1) }, enabled = i > 0) { Text("↑", fontSize = 18.sp) }
-                        IconButton(onClick = { move(i, 1) }, enabled = i < cats.size - 1) { Text("↓", fontSize = 18.sp) }
-                        IconButton(onClick = { cats = cats.filterIndexed { k, _ -> k != i } }) { Icon(Icons.Default.Close, "Remove (the role stays)") }
+                        Column {
+                            IconButton(onClick = { move(i, -1) }, enabled = i > 0, modifier = Modifier.size(30.dp)) { Text("↑", fontSize = 16.sp) }
+                            IconButton(onClick = { move(i, 1) }, enabled = i < cats.size - 1, modifier = Modifier.size(30.dp)) { Text("↓", fontSize = 16.sp) }
+                        }
+                        IconButton(onClick = { cats = cats.filterIndexed { k, _ -> k != i } }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Close, "Remove (the role stays)") }
                     }
                 }
-                Text("🟢 ${label.ifBlank { "Online" }} · everyone else online", fontSize = 14.sp)
-                Text("⚫ Offline", fontSize = 14.sp)
+                FixedRow("online", fixed.online, "Online", "Everyone else who's online") { fixed = fixed.copy(online = it) }
+                FixedRow("offline", fixed.offline, "Offline", "Everyone who's offline") { fixed = fixed.copy(offline = it) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(newName, { newName = it.take(100) }, placeholder = { Text("New category") }, singleLine = true, modifier = Modifier.weight(1f))
                     TextButton(onClick = { add(newName) }) { Text("Add") }
@@ -227,10 +257,9 @@ fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
                 s.roles.filter { r -> !r.isDefault && cats.none { it.id == r.id } }.takeIf { it.isNotEmpty() }?.let { spare ->
                     Text("Existing roles:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        spare.forEach { r -> ChunkyChip("+ ${r.name}", false) { cats = cats + Cat(r.id, r.name, r.name, r.colour) } }
+                        spare.forEach { r -> ChunkyChip("+ ${r.name}", false) { cats = cats + Cat(r.id, r.name, r.name, r.colour, r.listEmoji) } }
                     }
                 }
-                OutlinedTextField(label, { label = it.take(40) }, label = { Text("Call everyone else") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("To put someone in a category, long-press them in the member list. Change what a category can do in Server settings → Roles.", fontSize = 12.sp, color = b.muted)
             }
         },
@@ -239,14 +268,15 @@ fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
                 busy = true
                 scope.launch {
                     try {
-                        val ids = cats.map { c ->
-                            when {
+                        val saved = cats.map { c ->
+                            val id = when {
                                 c.id == null -> Servers.createCategory(s.id, c.name.trim().ifBlank { "New category" }).id
                                 c.name.isNotBlank() && c.name.trim() != c.was -> { Servers.renameRole(c.id, c.name.trim()); c.id }
                                 else -> c.id
                             }
+                            id to c.emoji
                         }
-                        Servers.saveMemberList(s.id, ids, label.trim())
+                        Servers.saveMemberList(s.id, saved.map { it.first }, saved.toMap(), fixed)
                         toast(context, "Member list updated")
                         onDismiss()
                     } catch (e: Exception) { toast(context, e.message) }
@@ -256,6 +286,17 @@ fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+    picking?.let { key ->
+        EmojiReactionSheet(onDismiss = { picking = null }, custom = s.emojis + myEmojis) { e ->
+            when (key) {
+                "owner" -> fixed = fixed.copy(owner = fixed.owner.copy(emoji = e))
+                "online" -> fixed = fixed.copy(online = fixed.online.copy(emoji = e))
+                "offline" -> fixed = fixed.copy(offline = fixed.offline.copy(emoji = e))
+                else -> { val i = key.drop(1).toInt(); cats = cats.toMutableList().also { it[i] = it[i].copy(emoji = e) } }
+            }
+            picking = null
+        }
+    }
 }
 
 private val timeouts = listOf(10 to "10 mins", 60 to "1 hour", 24 * 60 to "1 day", 7 * 24 * 60 to "1 week")
@@ -612,29 +653,47 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, 
 /** The mark next to whoever made the server. Cheeky, like Bants. */
 const val OWNER_MARK = "😛"
 
-private const val CREATOR = "Server creator"
+/** One heading in the member list and the people under it. */
+data class MemberSection(val title: String, val people: List<ServerMember>, val kind: String, val emoji: String?)
 
-/** Sections in order: whoever made the server, hoisted roles (online people), then online and offline. */
-internal fun memberSections(s: BantsServer, members: List<ServerMember>): List<Pair<String, List<ServerMember>>> {
+/** Sections in order: whoever made the server, categories (online people), then everyone else online and offline. */
+internal fun memberSections(s: BantsServer, members: List<ServerMember>): List<MemberSection> {
     val placed = mutableSetOf<Long>()
-    val out = mutableListOf<Pair<String, List<ServerMember>>>()
-    members.firstOrNull { it.user.id == s.ownerId }?.let { out += CREATOR to listOf(it); placed += it.user.id }
+    val out = mutableListOf<MemberSection>()
+    val fixed = s.memberList
+    members.firstOrNull { it.user.id == s.ownerId }?.let {
+        out += MemberSection(fixed.owner.label.ifBlank { "Server creator" }, listOf(it), "owner", fixed.owner.emoji)
+        placed += it.user.id
+    }
     for (r in Servers.categories(s)) {
         val inIt = members.filter { it.online && it.user.id !in placed && r.id in it.roleIds }
         if (inIt.isNotEmpty()) {
-            out += r.name to inIt.sortedBy { it.shownName().lowercase() }
+            out += MemberSection(r.name, inIt.sortedBy { it.shownName().lowercase() }, "role", r.listEmoji)
             placed += inIt.map { it.user.id }
         }
     }
     val rest = members.filter { it.user.id !in placed }
     val on = rest.filter { it.online }.sortedBy { it.shownName().lowercase() }
     val off = rest.filter { !it.online }.sortedBy { it.shownName().lowercase() }
-    if (on.isNotEmpty()) out += s.memberListLabel.ifBlank { "Online" } to on
-    if (off.isNotEmpty()) out += "Offline" to off
+    if (on.isNotEmpty()) out += MemberSection(fixed.online.label.ifBlank { "Online" }, on, "online", fixed.online.emoji)
+    if (off.isNotEmpty()) out += MemberSection(fixed.offline.label.ifBlank { "Offline" }, off, "offline", fixed.offline.emoji)
     return out
 }
 
-internal fun sectionTitle(title: String, count: Int) = if (title == CREATOR) title.uppercase() else "${title.uppercase()} — $count"
+internal fun sectionTitle(x: MemberSection) = if (x.kind == "owner") x.title.uppercase() else "${x.title.uppercase()} — ${x.people.size}"
+
+/** A member-list heading, with its emoji (custom ones drawn as pictures). */
+@Composable
+internal fun SectionHeading(s: BantsServer, x: MemberSection, modifier: Modifier = Modifier, fontSize: androidx.compose.ui.unit.TextUnit = 12.sp) {
+    val b = LocalBants.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        x.emoji?.let {
+            EmojiGlyph(it, size = 16.dp, fontSize = 13.sp, lookup = (s.listEmojis + s.emojis).associateBy { e -> e.id })
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(sectionTitle(x), fontWeight = FontWeight.ExtraBold, fontSize = fontSize, color = b.muted)
+    }
+}
 
 /** The server's member list, sliding in from the right-hand side over a channel. */
 @Composable
@@ -672,11 +731,9 @@ fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, nav:
                 }
                 if (members.isEmpty()) Text("Loading…", color = b.muted, modifier = Modifier.padding(16.dp))
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 40.dp)) {
-                    sections.forEach { (title, people) ->
-                        item(key = "h-$title") {
-                            Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
-                        }
-                        items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m, nav, onMention) { onPick(m.user.id) } }
+                    sections.forEach { x ->
+                        item(key = "h-${x.kind}-${x.title}") { SectionHeading(s, x, Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp)) }
+                        items(x.people, key = { "${x.kind}-${x.title}-${it.user.id}" }) { m -> MemberRow(s, m, nav, onMention) { onPick(m.user.id) } }
                     }
                 }
             }
