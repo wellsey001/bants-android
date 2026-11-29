@@ -502,6 +502,26 @@ object Servers {
         runCatching { refreshServer(serverId) }
     }
 
+    /** Categories in the member list: hoisted roles in the order they show, top to bottom. */
+    fun categories(s: BantsServer): List<ServerRole> =
+        s.roles.filter { it.hoist && !it.isDefault }.sortedWith(compareBy<ServerRole> { it.listOrder ?: Int.MAX_VALUE }.thenByDescending { it.position })
+
+    /** Make a new category: a role shown separately, with no extra permissions. */
+    suspend fun createCategory(serverId: Long, name: String): ServerRole =
+        api.post("/api/servers/$serverId/roles", buildJsonObject { put("name", name); put("hoist", true); put("permissions", 0) })
+
+    suspend fun renameRole(roleId: Long, name: String) {
+        api.patch<ServerRole>("/api/roles/$roleId", buildJsonObject { put("name", name) })
+    }
+
+    suspend fun saveMemberList(serverId: Long, order: List<Long>, label: String) {
+        api.put<JsonObject>("/api/servers/$serverId/member-list", buildJsonObject {
+            put("order", kotlinx.serialization.json.JsonArray(order.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            put("label", label)
+        })
+        runCatching { refreshServer(serverId) }
+    }
+
     suspend fun deleteRole(serverId: Long, roleId: Long) {
         api.delete<JsonObject>("/api/roles/$roleId")
         runCatching { refreshServer(serverId) }

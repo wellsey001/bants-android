@@ -17,6 +17,8 @@ data class ServerRole(
     val isDefault: Boolean = false,
     val iconEmoji: String? = null,
     val iconMedia: String? = null,
+    /** Where it sits in the member list when it's a category (hoisted); null = by hierarchy. */
+    val listOrder: Int? = null,
 )
 
 @Serializable
@@ -93,6 +95,8 @@ data class BantsServer(
     val rulesAccepted: Boolean = true,
     /** The server's own invite name, which never runs out. */
     val vanity: String? = null,
+    /** What the member list calls everyone online who isn't in a category. */
+    val memberListLabel: String = "Online",
     val inviteBackground: String? = null,
 )
 

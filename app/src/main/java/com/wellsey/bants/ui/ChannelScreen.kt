@@ -478,7 +478,13 @@ fun ChannelScreen(channelId: Long, nav: Navigator) {
         }
     }
     // The member list slides in from the right, over the chat.
-    MemberPanel(server, members, membersOpen, onClose = { membersOpen = false }) { profileOf = it }
+    MemberPanel(server, members, membersOpen, nav, onMention = { m ->
+        val at = "@${m.user.username} "
+        val t = field.text
+        val text = if (t.isEmpty() || t.endsWith(" ")) t + at else "$t $at"
+        field = TextFieldValue(text, TextRange(text.length))
+        membersOpen = false
+    }, onClose = { membersOpen = false }) { profileOf = it }
     }
 
     profileOf?.let { uid -> ProfileSheet(server.id, uid, nav) { profileOf = null } }

@@ -1,5 +1,9 @@
 package com.wellsey.bants.ui
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -106,7 +110,7 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
                 item(key = "h-$title") {
                     Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp))
                 }
-                items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m) { selected = m } }
+                items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m, nav) { selected = m } }
             }
         }
     }
@@ -114,15 +118,24 @@ fun ServerMembersScreen(serverId: Long, nav: Navigator) {
 }
 
 @Composable
-internal fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
+internal fun MemberRow(s: BantsServer, m: ServerMember, nav: Navigator? = null, onMention: ((ServerMember) -> Unit)? = null, onClick: () -> Unit) {
     val b = LocalBants.current
+    // Long-press: the same menu as right-clicking someone on a computer.
+    var menu by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf(false) }
+    var categories by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val canManage = m.user.id != Bants.myId && (s.permissions.has(Perm.MANAGE_ROLES) || s.permissions.has(Perm.KICK_MEMBERS) ||
+        s.permissions.has(Perm.BAN_MEMBERS) || s.permissions.has(Perm.TIMEOUT_MEMBERS) || s.permissions.has(Perm.MANAGE_NICKNAMES)) ||
+        m.user.id == Bants.myId && (s.permissions.has(Perm.CHANGE_NICKNAME) || s.permissions.has(Perm.MANAGE_ROLES))
     val roles = s.roles.filter { it.id in m.roleIds && !it.isDefault }.sortedByDescending { it.position }
     val nameColour = roles.firstOrNull { it.colour != null }?.let { roleColour(it) }
     val owner = m.user.id == s.ownerId
     Row(
         Modifier.fillMaxWidth()
             .then(if (owner) Modifier.background(BantsYellow.copy(alpha = 0.25f), RoundedCornerShape(12.dp)) else Modifier)
-            .bouncyClickable(squash = 0.03f, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp)
+            .bouncyClickable(squash = 0.03f, onLongClick = { menu = true }, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp)
             .alpha(if (m.online) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -137,9 +150,112 @@ internal fun MemberRow(s: BantsServer, m: ServerMember, onClick: () -> Unit) {
             }
             val live by com.wellsey.bants.data.Activities.live.collectAsState()
             val act = com.wellsey.bants.data.Activities.line(if (live.containsKey(m.user.id)) live[m.user.id] else m.activity)
-            Text(act.ifEmpty { "@${m.user.username}" }, fontSize = 13.sp, color = b.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(act.ifEmpty { "@${m.user.username}" }, fontSize = 12.sp, lineHeight = 15.sp, color = b.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(text = { Text("View profile") }, onClick = { menu = false; onClick() })
+            if (m.user.id != Bants.myId && nav != null) DropdownMenuItem(text = { Text("Message") }, onClick = {
+                menu = false
+                scope.launch { runCatching { Bants.startDirect(m.user.id) }.onSuccess { nav.go(Screen.Chat(it)) }.onFailure { toast(context, it.message) } }
+            })
+            if (onMention != null) DropdownMenuItem(text = { Text("Mention") }, onClick = { menu = false; onMention(m) })
+            DropdownMenuItem(text = { Text("Copy username") }, onClick = {
+                menu = false
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("username", m.user.username))
+                toast(context, "Copied")
+            })
+            if (canManage) DropdownMenuItem(text = { Text(if (m.user.id == Bants.myId) "Nickname and roles" else "Roles, nickname and moderation") }, onClick = { menu = false; manage = true })
+            if (s.permissions.has(Perm.MANAGE_ROLES)) DropdownMenuItem(text = { Text("Edit member list categories") }, onClick = { menu = false; categories = true })
         }
     }
+    if (manage) MemberDialog(s, m) { manage = false }
+    if (categories) CategoriesDialog(s) { categories = false }
+}
+
+/** Categories in the member list: add, rename, remove and put in order. */
+@Composable
+fun CategoriesDialog(s: BantsServer, onDismiss: () -> Unit) {
+    data class Cat(val id: Long?, val name: String, val was: String, val colour: Long?)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val b = LocalBants.current
+    var cats by remember { mutableStateOf(Servers.categories(s).map { Cat(it.id, it.name, it.name, it.colour) }) }
+    var label by remember { mutableStateOf(s.memberListLabel) }
+    var newName by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun same(a: String, c: String) = a.trim().equals(c.trim(), ignoreCase = true)
+    fun add(n: String) {
+        val name = n.trim()
+        if (name.isEmpty()) return
+        newName = ""
+        if (cats.any { same(it.name, name) }) { toast(context, "$name is already a category"); return }
+        val r = s.roles.firstOrNull { !it.isDefault && same(it.name, name) }
+        cats = cats + (if (r != null) Cat(r.id, r.name, r.name, r.colour) else Cat(null, name, name, null))
+    }
+    fun move(i: Int, by: Int) {
+        val j = i + by
+        if (j !in cats.indices) return
+        cats = cats.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Member list categories") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Categories are roles shown as their own section. Put them in the order you want; people show under the highest one they have, while they're online.", fontSize = 13.sp, color = b.muted)
+                Text("$OWNER_MARK Server creator · always at the top", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                cats.forEachIndexed { i, c ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).background(c.colour?.let { Color(0xFF000000 or it) } ?: b.muted, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        OutlinedTextField(c.name, { v -> cats = cats.toMutableList().also { it[i] = c.copy(name = v.take(100)) } }, singleLine = true, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { move(i, -1) }, enabled = i > 0) { Text("↑", fontSize = 18.sp) }
+                        IconButton(onClick = { move(i, 1) }, enabled = i < cats.size - 1) { Text("↓", fontSize = 18.sp) }
+                        IconButton(onClick = { cats = cats.filterIndexed { k, _ -> k != i } }) { Icon(Icons.Default.Close, "Remove (the role stays)") }
+                    }
+                }
+                Text("🟢 ${label.ifBlank { "Online" }} · everyone else online", fontSize = 14.sp)
+                Text("⚫ Offline", fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(newName, { newName = it.take(100) }, placeholder = { Text("New category") }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { add(newName) }) { Text("Add") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Admins", "Mods", "Members", "VIPs", "Bots").filter { n -> cats.none { same(it.name, n) } }.forEach { n -> ChunkyChip("+ $n", false) { add(n) } }
+                }
+                s.roles.filter { r -> !r.isDefault && cats.none { it.id == r.id } }.takeIf { it.isNotEmpty() }?.let { spare ->
+                    Text("Existing roles:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        spare.forEach { r -> ChunkyChip("+ ${r.name}", false) { cats = cats + Cat(r.id, r.name, r.name, r.colour) } }
+                    }
+                }
+                OutlinedTextField(label, { label = it.take(40) }, label = { Text("Call everyone else") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("To put someone in a category, long-press them in the member list. Change what a category can do in Server settings → Roles.", fontSize = 12.sp, color = b.muted)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val ids = cats.map { c ->
+                            when {
+                                c.id == null -> Servers.createCategory(s.id, c.name.trim().ifBlank { "New category" }).id
+                                c.name.isNotBlank() && c.name.trim() != c.was -> { Servers.renameRole(c.id, c.name.trim()); c.id }
+                                else -> c.id
+                            }
+                        }
+                        Servers.saveMemberList(s.id, ids, label.trim())
+                        toast(context, "Member list updated")
+                        onDismiss()
+                    } catch (e: Exception) { toast(context, e.message) }
+                    busy = false
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private val timeouts = listOf(10 to "10 mins", 60 to "1 hour", 24 * 60 to "1 day", 7 * 24 * 60 to "1 week")
@@ -503,7 +619,7 @@ internal fun memberSections(s: BantsServer, members: List<ServerMember>): List<P
     val placed = mutableSetOf<Long>()
     val out = mutableListOf<Pair<String, List<ServerMember>>>()
     members.firstOrNull { it.user.id == s.ownerId }?.let { out += CREATOR to listOf(it); placed += it.user.id }
-    for (r in s.roles.filter { it.hoist && !it.isDefault }.sortedByDescending { it.position }) {
+    for (r in Servers.categories(s)) {
         val inIt = members.filter { it.online && it.user.id !in placed && r.id in it.roleIds }
         if (inIt.isNotEmpty()) {
             out += r.name to inIt.sortedBy { it.shownName().lowercase() }
@@ -513,7 +629,7 @@ internal fun memberSections(s: BantsServer, members: List<ServerMember>): List<P
     val rest = members.filter { it.user.id !in placed }
     val on = rest.filter { it.online }.sortedBy { it.shownName().lowercase() }
     val off = rest.filter { !it.online }.sortedBy { it.shownName().lowercase() }
-    if (on.isNotEmpty()) out += "Online" to on
+    if (on.isNotEmpty()) out += s.memberListLabel.ifBlank { "Online" } to on
     if (off.isNotEmpty()) out += "Offline" to off
     return out
 }
@@ -522,7 +638,7 @@ internal fun sectionTitle(title: String, count: Int) = if (title == CREATOR) tit
 
 /** The server's member list, sliding in from the right-hand side over a channel. */
 @Composable
-fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, onClose: () -> Unit, onPick: (Long) -> Unit) {
+fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, nav: Navigator? = null, onMention: ((ServerMember) -> Unit)? = null, onClose: () -> Unit, onPick: (Long) -> Unit) {
     val b = LocalBants.current
     androidx.activity.compose.BackHandler(enabled = open) { onClose() }
     androidx.compose.animation.AnimatedVisibility(open, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
@@ -547,6 +663,11 @@ fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, onCl
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${members.count { it.online }} online", fontWeight = FontWeight.ExtraBold, color = b.onCard)
                     Text(" · ${members.size} member${if (members.size == 1) "" else "s"}", color = b.muted, modifier = Modifier.weight(1f))
+                    if (s.permissions.has(Perm.MANAGE_ROLES)) {
+                        var editing by remember { mutableStateOf(false) }
+                        IconButton(onClick = { editing = true }) { Text("🗂️", fontSize = 18.sp) }
+                        if (editing) CategoriesDialog(s) { editing = false }
+                    }
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
                 }
                 if (members.isEmpty()) Text("Loading…", color = b.muted, modifier = Modifier.padding(16.dp))
@@ -555,7 +676,7 @@ fun MemberPanel(s: BantsServer, members: List<ServerMember>, open: Boolean, onCl
                         item(key = "h-$title") {
                             Text(sectionTitle(title, people.size), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = b.muted, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
                         }
-                        items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m) { onPick(m.user.id) } }
+                        items(people, key = { "$title-${it.user.id}" }) { m -> MemberRow(s, m, nav, onMention) { onPick(m.user.id) } }
                     }
                 }
             }
