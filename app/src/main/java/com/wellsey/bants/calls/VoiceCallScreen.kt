@@ -424,10 +424,10 @@ private fun ScreenQualityDialog(others: Int, onDismiss: () -> Unit, onGo: (Strin
                 }
                 Text("Frame rate", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(15, 30, 60).forEach { f -> ChunkyChip("$f fps", fps == f) { fps = f } }
+                    listOf(15, 30, 60, 120).forEach { f -> ChunkyChip("$f fps", fps == f) { fps = f } }
                 }
                 Text(
-                    (if (fps >= 60) "Smooth for games and videos. " else if (fps <= 15) "Best for slides and documents. " else "Good for most things. ") +
+                    (if (fps > 60) "Super smooth: needs a 120 Hz screen, and uses lots of battery and data. " else if (fps >= 60) "Smooth for games and videos. " else if (fps <= 15) "Best for slides and documents. " else "Good for most things. ") +
                         (if (others > 1) "You're sending to $others people, so higher settings need good signal." else "Uses more battery and data than voice."),
                     fontSize = 13.sp,
                 )

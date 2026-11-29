@@ -388,8 +388,9 @@ object CallManager {
                 sender.setParameters(params)
             }
         }
-        cap(p.camTx, if (saver) minOf(camRate, 450_000) else camRate, if (saver) minOf(sess.callCamFps, 20) else sess.callCamFps)
-        val scale = if (screenFps >= 60) 1.6 else if (screenFps <= 15) 0.6 else 1.0
+        val camScaled = if (sess.callCamFps >= 60) (camRate * 1.5).toInt() else camRate
+        cap(p.camTx, if (saver) minOf(camRate, 450_000) else camScaled, if (saver) minOf(sess.callCamFps, 20) else sess.callCamFps)
+        val scale = if (screenFps >= 120) 2.2 else if (screenFps >= 60) 1.6 else if (screenFps <= 15) 0.6 else 1.0
         val screenRate = ((screenBitrates[sess.callScreenRes] ?: 3_500_000) * scale).toInt()
         cap(p.screenTx, if (saver) minOf(screenRate, 1_200_000) else screenRate, if (saver) minOf(screenFps, 15) else screenFps)
     }

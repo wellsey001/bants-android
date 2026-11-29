@@ -125,7 +125,7 @@ fun CallSettingsScreen(nav: Navigator) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15, 30).forEach { f -> ChunkyChip("$f fps", camFps == f) { camFps = f; session.callCamFps = f } }
+                listOf(15, 30, 60).forEach { f -> ChunkyChip("$f fps", camFps == f) { camFps = f; session.callCamFps = f } }
             }
             Text(
                 "Higher looks sharper but uses more data, and everyone in the channel gets their own copy. Screen share quality is picked each time you go live.",

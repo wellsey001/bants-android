@@ -187,6 +187,10 @@ data class ServerInfo(
     val gifs: Boolean = false,
     /** bants-server supports servers (Discord-style communities). */
     val servers: Boolean = false,
+    /** A brand-new server: it's set up in a web browser first. */
+    val setupNeeded: Boolean = false,
+    /** The name its owner gave it. */
+    val serverName: String = "",
 )
 
 @Serializable

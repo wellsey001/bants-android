@@ -96,6 +96,19 @@ fun AuthScreen() {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        info?.serverName?.takeIf { it.isNotBlank() && it != "Bants" }?.let {
+            Text(it, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+        }
+        if (info?.setupNeeded == true) {
+            // A brand-new server: its owner finishes setting it up in a browser first.
+            Column(
+                Modifier.fillMaxWidth().chunky(RoundedCornerShape(16.dp), BantsYellow, BantsInk, shadow = 3.dp).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("This server is brand new", fontWeight = FontWeight.ExtraBold, color = BantsInk)
+                Text("Whoever runs it needs to finish setting it up first: open $server in a web browser.", color = BantsInk, fontSize = 14.sp)
+            }
+        }
         Spacer(Modifier.height(4.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
