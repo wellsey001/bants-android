@@ -781,6 +781,7 @@ object Servers {
                 "channel.read" -> {
                     val cid = ev.long("channelId")
                     val upto = ev.long("lastRead")
+                    com.wellsey.bants.Notifications.cancelChannel(Bants.appContext, cid)
                     updateChannel(cid) { if (upto >= it.lastMessageId) it.copy(unread = false, mentionCount = 0) else it }
                 }
                 "channel.thread.create", "channel.thread.update" -> {

@@ -132,6 +132,17 @@ fun ProfileCardView(
                         Text(com.wellsey.bants.data.Activities.since(a), fontSize = 12.sp, color = b.muted)
                     }
                 }
+                if (a.kind == "music") {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    ChunkyButton("▶ Listen along on Spotify", {
+                        // Opens the song in the Spotify app (or the website if it isn't installed).
+                        val q = android.net.Uri.encode(listOf(a.details.ifBlank { a.name }, a.state).filter { it.isNotBlank() }.joinToString(" "))
+                        val app = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:$q"))
+                        runCatching { ctx.startActivity(app) }.onFailure {
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com/search/$q"))) }
+                        }
+                    }, fill = androidx.compose.ui.graphics.Color(0xFF1DB954), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
             }
             if (p.bio.isNotBlank()) {
                 CardHeading("ABOUT ME")
