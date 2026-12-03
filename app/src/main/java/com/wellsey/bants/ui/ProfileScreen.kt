@@ -189,6 +189,7 @@ fun ProfileScreen(nav: Navigator) {
                 modifier = Modifier.fillMaxWidth(),
             )
             AppLockCard()
+            ServersCard()
             FriendCodeCard(me?.friendCode)
             TextButton(onClick = { confirmReset = true }) { Text("Get a new friend code") }
 
@@ -262,6 +263,24 @@ fun ProfileScreen(nav: Navigator) {
     }
 }
 
+
+/** Switch Servers off to use Bants just for chats on this phone. */
+@Composable
+private fun ServersCard() {
+    val b = LocalBants.current
+    val supported by com.wellsey.bants.data.Servers.supported.collectAsState()
+    val hidden by com.wellsey.bants.data.Servers.hidden.collectAsState()
+    if (!supported) return
+    ChunkyCard(Modifier.fillMaxWidth(), shadow = 0.dp) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Show Servers", fontWeight = FontWeight.Bold, color = b.onCard)
+                Text("Turn off to use Bants just for chats on this phone. You stay in your servers and can turn it back on any time.", style = MaterialTheme.typography.bodySmall, color = b.muted)
+            }
+            androidx.compose.material3.Switch(checked = !hidden, onCheckedChange = { com.wellsey.bants.data.Servers.setHidden(!it) })
+        }
+    }
+}
 
 /** Turn the fingerprint/PIN lock on or off, and how quickly it locks again. */
 @Composable
