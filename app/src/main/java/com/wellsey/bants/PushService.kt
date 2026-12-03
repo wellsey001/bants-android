@@ -39,6 +39,7 @@ class PushService : FirebaseMessagingService() {
                 return
             }
             "channel_message" -> {
+                if (com.wellsey.bants.data.Servers.hidden.value) return
                 // A server message: like chats, only ids come through Google, so fetch it from our server.
                 if (Bants.inForeground && Bants.connected.value) return
                 val id = data["messageId"]?.toLongOrNull() ?: return

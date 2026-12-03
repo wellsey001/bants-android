@@ -57,7 +57,9 @@ object Servers {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("bants_servers", Context.MODE_PRIVATE)
         mode.value = if (prefs.getString("mode", null) == "servers") HomeMode.Servers else HomeMode.Chats
-        available.value = prefs.getBoolean("available", false)
+        hidden.value = prefs.getBoolean("hidden", false)
+        supported.value = prefs.getBoolean("available", false)
+        available.value = supported.value && !hidden.value
         scope.launch { Bants.realtime.events.collect { handle(it) } }
         scope.launch {
             Bants.loggedIn.collect { on ->
@@ -74,6 +76,21 @@ object Servers {
                 }
             }
         }
+    }
+
+    /** "Just chats, please": Servers switched off on this phone. */
+    val hidden = MutableStateFlow(false)
+    /** Whether this Bants server has Servers at all (whatever you've chosen). */
+    val supported = MutableStateFlow(false)
+
+    fun setHidden(off: Boolean) {
+        hidden.value = off
+        prefs.edit().putBoolean("hidden", off).apply()
+        available.value = supported.value && !off
+        if (off) {
+            setMode(HomeMode.Chats)
+            clear()
+        } else scope.launch { runCatching { refresh() } }
     }
 
     fun setMode(m: HomeMode) {
@@ -94,9 +111,10 @@ object Servers {
 
     suspend fun refresh() {
         val info = api.get<ServerInfo>("/api/server")
-        available.value = info.servers
+        supported.value = info.servers
+        available.value = info.servers && !hidden.value
         prefs.edit().putBoolean("available", info.servers).apply()
-        if (!info.servers) {
+        if (!available.value) {
             if (mode.value == HomeMode.Servers) setMode(HomeMode.Chats)
             return
         }
@@ -697,6 +715,8 @@ object Servers {
 
     private fun handle(ev: JsonObject) {
         val type = ev.str("type") ?: return
+        // Servers switched off: ignore everything about them (no unread dots, no notifications).
+        if (hidden.value) return
         try {
             when (type) {
                 "ready" -> scope.launch {
