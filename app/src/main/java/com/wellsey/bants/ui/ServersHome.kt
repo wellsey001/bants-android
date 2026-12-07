@@ -1,5 +1,6 @@
 package com.wellsey.bants.ui
 
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.foundation.horizontalScroll
 
 import androidx.compose.material.icons.filled.GraphicEq
@@ -400,6 +401,13 @@ fun ServerScreen(serverId: Long, nav: Navigator) {
                         menu = false
                         scope.launch { runCatching { Servers.setMuted(serverId, s.me?.muted != true) }.onFailure { toast(context, it.message) } }
                     })
+                    s.tag?.let { tag ->
+                        val wearing = Bants.me.value?.tagServerId == serverId
+                        DropdownMenuItem(text = { Text(if (wearing) "Take off the server tag" else "Wear the ${tag.text} tag") }, leadingIcon = { Icon(Icons.Default.Sell, null) }, onClick = {
+                            menu = false
+                            scope.launch { runCatching { Tags.wear(if (wearing) null else serverId) }.onSuccess { toast(context, if (wearing) "Tag taken off" else "You're wearing the tag") }.onFailure { toast(context, it.message) } }
+                        })
+                    }
                     if (!isOwner) {
                         DropdownMenuItem(text = { Text("Leave server") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) }, onClick = { menu = false; confirm = "leave" })
                     }

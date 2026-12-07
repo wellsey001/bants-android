@@ -1,5 +1,6 @@
 package com.wellsey.bants.ui
 
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.heightIn
@@ -143,6 +144,7 @@ internal fun MemberRow(s: BantsServer, m: ServerMember, nav: Navigator? = null, 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(m.shownName(), fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = nameColour ?: b.onCard, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                TagPill(m.user.tag)
                 RoleIconBadge(roles.firstOrNull { it.iconEmoji != null || it.iconMedia != null })
                 if (m.user.id == s.ownerId) Text(" $OWNER_MARK", fontSize = 13.sp)
                 if (m.timeoutUntil != null) Text(" ⏳", fontSize = 13.sp)
@@ -499,6 +501,11 @@ fun ServerSettingsScreen(serverId: Long, nav: Navigator) {
                 }
             }
             if (canEdit) item { ServerLooksSection(s) }
+            if (canEdit) item {
+                var tagOpen by remember { mutableStateOf(false) }
+                ActionRow(Icons.Default.Sell, "Server tag", s.tag?.let { "${it.badge} ${it.text}" } ?: "Members can wear it next to their name") { tagOpen = true }
+                if (tagOpen) TagEditor(s) { tagOpen = false }
+            }
             if (s.permissions.has(Perm.MANAGE_ROLES)) {
                 item { ActionRow(Icons.Default.Shield, "Roles", "Who can do what") { nav.go(Screen.ServerRoles(s.id)) } }
             }

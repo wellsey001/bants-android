@@ -102,7 +102,10 @@ fun ProfileCardView(
             }
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            StyledName(p.name, p.nameStyle, fallback = if (theme != null) Color.White else b.onCard, fontSize = 22.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StyledName(p.name, p.nameStyle, fallback = if (theme != null) Color.White else b.onCard, fontSize = 22.sp, modifier = Modifier.weight(1f, fill = false))
+                TagPill(p.tag)
+            }
             Text("@${p.username}" + if (p.pronouns.isNotBlank()) " · ${p.pronouns}" else "", fontSize = 14.sp, color = b.muted)
             if (p.status.isNotBlank() || p.statusEmoji.isNotBlank()) {
                 Text(
@@ -365,7 +368,7 @@ fun ProfileExtras() {
         Text("PROFILE CARD", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = b.muted)
         ProfileCardView(
             ShownProfile(u.displayName, u.displayName, u.username, u.avatar, u.banner, u.accentColour, pronouns, u.about, status, emoji, online = true,
-                theme = u.themeColours, decoration = u.decoration, effect = u.profileEffect, nameStyle = u.nameStyle),
+                theme = u.themeColours, decoration = u.decoration, effect = u.profileEffect, nameStyle = u.nameStyle, tag = u.tag),
             modifier = Modifier.fillMaxWidth().chunky(RoundedCornerShape(18.dp), b.card, b.outline, shadow = 3.dp).clip(RoundedCornerShape(18.dp)),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -405,6 +408,7 @@ fun ProfileExtras() {
                 })
             },
         )
+        TagChooser()
         OutlinedTextField(value = pronouns, onValueChange = { pronouns = it.take(40) }, label = { Text("Pronouns") }, placeholder = { Text("he/him, she/her, they/them…") },
             singleLine = true, shape = FieldShape, colors = chunkyFieldColors(), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

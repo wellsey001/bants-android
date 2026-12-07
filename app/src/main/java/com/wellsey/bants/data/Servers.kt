@@ -555,6 +555,11 @@ object Servers {
         api.get("/api/servers/$serverId/members/$userId/profile")
 
     /** Your profile in one server. Pass null/empty to fall back to your main profile. */
+    /** Change server settings (only the fields given). */
+    suspend fun updateServer(serverId: Long, body: JsonObject) {
+        upsert(api.patch<BantsServer>("/api/servers/$serverId", body))
+    }
+
     suspend fun updateServerProfile(serverId: Long, nickname: String?, includeNickname: Boolean, avatar: String?, banner: String?, bio: String, pronouns: String) {
         upsert(api.patch<BantsServer>("/api/servers/$serverId/me", buildJsonObject {
             if (includeNickname) { if (nickname.isNullOrBlank()) put("nickname", JsonNull) else put("nickname", nickname.trim()) }

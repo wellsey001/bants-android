@@ -917,8 +917,12 @@ private fun MessageBubble(
             ) {
                 Column(Modifier.padding(horizontal = if (isSticker) 0.dp else 12.dp, vertical = if (isSticker) 0.dp else 8.dp)) {
                     if (showSender) {
-                        val name = conv.members.firstOrNull { it.user.id == m.senderId }?.user?.displayName ?: "Someone"
-                        Text(name, color = colourFor(name), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        val sender = conv.members.firstOrNull { it.user.id == m.senderId }?.user
+                        val name = sender?.displayName ?: "Someone"
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, color = colourFor(name), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            TagPill(sender?.tag)
+                        }
                     }
                     if (m.replyTo != null && !m.deleted) {
                         Box(

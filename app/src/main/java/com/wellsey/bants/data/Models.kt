@@ -25,6 +25,10 @@ data class User(
     val decoration: String? = null,
     val profileEffect: String? = null,
     val nameStyle: NameStyle? = null,
+    /** The server tag they wear next to their name, like Discord. */
+    val tag: ServerTag? = null,
+    /** Which server's tag you're wearing (only on your own profile). */
+    val tagServerId: Long? = null,
     /** Your own sounds for joining and leaving voice channels (only on your own profile). */
     val joinSound: String? = null,
     val leaveSound: String? = null,
@@ -288,3 +292,16 @@ fun Message.preview(): String = when {
     kind == "location" -> if (meta?.location?.liveUntil != null) "📍 Live location" else "📍 Location"
     else -> body
 }
+
+
+/** A server's tag: up to 4 letters with a badge (an emoji or one of the server's) and a colour. */
+@Serializable
+data class ServerTag(
+    val serverId: Long,
+    val serverName: String = "",
+    val serverIcon: String? = null,
+    val text: String,
+    val badge: String = "⭐",
+    val badgeEmoji: CustomEmoji? = null,
+    val colour: Long? = null,
+)
