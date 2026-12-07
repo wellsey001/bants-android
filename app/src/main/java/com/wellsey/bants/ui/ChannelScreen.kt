@@ -702,6 +702,11 @@ private fun ChannelMessageRow(
                             fallback = colour?.let { Color(0xFF000000 or it) } ?: b.onCard,
                             modifier = Modifier.weight(1f, fill = false).clickable(enabled = m.author != null && m.author.bot != true) { m.author?.let { onProfile(it.id) } },
                         )
+                        // Their tag as it is now (it may have changed since this was sent).
+                        m.author?.let { a ->
+                            val live = Servers.members.value[server.id]?.firstOrNull { it.user.id == a.id }
+                            TagPill(if (live != null) live.user.tag else a.tag)
+                        }
                         RoleIconBadge(m.author?.let { Servers.roleIcon(server.id, it.id) })
                         if (m.author?.id == server.ownerId) Text(" $OWNER_MARK", fontSize = 13.sp)
                         if (m.author?.bot == true) Text(" BOT ", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White,

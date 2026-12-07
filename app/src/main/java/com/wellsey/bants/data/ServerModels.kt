@@ -99,6 +99,8 @@ data class BantsServer(
     val vanity: String? = null,
     /** The member list's fixed sections: server creator, everyone else online, offline. */
     val memberList: MemberListConfig = MemberListConfig(),
+    /** The server's tag, or null if it hasn't set one up. */
+    val tag: ServerTag? = null,
     /** Pictures for custom emojis used on the member list's headings. */
     val listEmojis: List<CustomEmoji> = emptyList(),
     val inviteBackground: String? = null,
@@ -115,6 +117,7 @@ data class ChannelAuthor(
     val bot: Boolean = false,
     val decoration: String? = null,
     val nameStyle: NameStyle? = null,
+    val tag: ServerTag? = null,
 )
 
 @Serializable
@@ -199,6 +202,7 @@ data class MemberUser(
     val decoration: String? = null,
     val profileEffect: String? = null,
     val nameStyle: NameStyle? = null,
+    val tag: ServerTag? = null,
 )
 
 /** Someone's profile in one server. Empty bits fall back to their main profile. */
@@ -354,6 +358,7 @@ data class ShownProfile(
     val effect: String? = null,
     val nameStyle: NameStyle? = null,
     val activity: Activity? = null,
+    val tag: ServerTag? = null,
 )
 
 fun ServerMember.shown() = ShownProfile(
@@ -372,6 +377,7 @@ fun ServerMember.shown() = ShownProfile(
     decoration = user.decoration,
     effect = user.profileEffect,
     nameStyle = user.nameStyle,
+    tag = user.tag,
     activity = Activities.of(user.id, activity),
 )
 
