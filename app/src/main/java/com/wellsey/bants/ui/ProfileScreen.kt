@@ -190,6 +190,7 @@ fun ProfileScreen(nav: Navigator) {
             )
             AppLockCard()
             ServersCard()
+            OpeningCard()
             FriendCodeCard(me?.friendCode)
             TextButton(onClick = { confirmReset = true }) { Text("Get a new friend code") }
 
@@ -278,6 +279,26 @@ private fun ServersCard() {
                 Text("Turn off to use Bants just for chats on this phone. You stay in your servers and can turn it back on any time.", style = MaterialTheme.typography.bodySmall, color = b.muted)
             }
             androidx.compose.material3.Switch(checked = !hidden, onCheckedChange = { com.wellsey.bants.data.Servers.setHidden(!it) })
+        }
+    }
+}
+
+/** The animation that plays when Bants opens. */
+@Composable
+private fun OpeningCard() {
+    val context = LocalContext.current
+    val b = LocalBants.current
+    var on by remember { mutableStateOf(com.wellsey.bants.Opening.isOn(context)) }
+    ChunkyCard(Modifier.fillMaxWidth(), shadow = 0.dp) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Opening animation", fontWeight = FontWeight.Bold, color = b.onCard)
+                Text("Plays when you open Bants.", style = MaterialTheme.typography.bodySmall, color = b.muted)
+            }
+            androidx.compose.material3.Switch(checked = on, onCheckedChange = {
+                on = it
+                com.wellsey.bants.Opening.setOn(context, it)
+            })
         }
     }
 }
