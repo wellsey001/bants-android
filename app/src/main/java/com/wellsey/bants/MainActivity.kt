@@ -18,6 +18,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Opening.play(this, savedInstanceState, R.raw.opening, 0xFFFFD23F.toInt())
         handleIntent(intent)
         // With the lock on, don't show chats in the recent-apps preview.
         if (AppLock.enabled && android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
