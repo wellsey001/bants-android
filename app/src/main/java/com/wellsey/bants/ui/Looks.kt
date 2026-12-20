@@ -51,13 +51,21 @@ object Looks {
     private fun prefs(c: Context) = c.getSharedPreferences("bants", Context.MODE_PRIVATE)
 
     fun init(c: Context) {
-        val id = prefs(c).getString("appTheme", "bants")
-        palette = THEMES.firstOrNull { it.id == id } ?: THEMES[0]
+        palette = chosen(c, prefs(c).getString("appTheme", "bants"))
+    }
+
+    /** A theme, recoloured with the accent picked for every app in Knock-Off, if there is one. */
+    private fun chosen(c: Context, id: String?): Palette {
+        val p = THEMES.firstOrNull { it.id == id } ?: THEMES[0]
+        val accent = com.wellsey.bants.Suite.accent(c)
+        if (accent == 0) return p
+        val colour = Color(com.wellsey.bants.Suite.tuned(accent, false))
+        return p.copy(id = "accent", purple = colour, purpleDark = androidx.compose.ui.graphics.lerp(colour, Color.Black, 0.25f))
     }
 
     fun setTheme(c: Context, id: String) {
         prefs(c).edit().putString("appTheme", id).apply()
-        palette = THEMES.firstOrNull { it.id == id } ?: THEMES[0]
+        palette = chosen(c, id)
     }
 
     fun icon(c: Context): String = prefs(c).getString("appIcon", "classic") ?: "classic"

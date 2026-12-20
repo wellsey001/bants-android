@@ -500,6 +500,12 @@ object Bants {
         }
     }
 
+    /** Takes its own copy of a shared file and queues it. The other app's permission to read it ends when the share screen closes. */
+    suspend fun sendShared(convId: Long, uri: Uri) {
+        val item = withContext(Dispatchers.IO) { prepareMedia(convId, uri, null) }
+        if (item != null) enqueue(item)
+    }
+
     fun sendVoice(convId: Long, file: File, replyTo: Long? = null) {
         enqueue(newItem(convId, "audio", replyTo).copy(file = file.absolutePath, mime = "audio/mp4", filename = "Voice note.m4a"))
     }
