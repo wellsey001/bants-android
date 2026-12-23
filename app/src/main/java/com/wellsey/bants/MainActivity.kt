@@ -1,6 +1,6 @@
 package com.wellsey.bants
 
-import android.content.Intent
+import androidx.compose.foundation.layout.fillMaxSizeandroid.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
@@ -23,7 +23,9 @@ class MainActivity : FragmentActivity() {
         // With the lock on, don't show chats in the recent-apps preview.
         if (AppLock.enabled && android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             BantsTheme {
+com.wellsey.bants.SeasonalTheme {
                 val locked by AppLock.locked.collectAsState()
                 if (locked) {
                     com.wellsey.bants.ui.LockScreen(onUnlock = { AppLock.prompt(this) })
@@ -32,7 +34,11 @@ class MainActivity : FragmentActivity() {
                     BantsRoot(openConversation)
                 }
             }
+}
+        
+            com.wellsey.bants.SeasonalLayer()
         }
+    }
     }
 
     override fun onNewIntent(intent: Intent) {

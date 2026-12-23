@@ -164,6 +164,7 @@ fun ProfileScreen(nav: Navigator) {
                 modifier = Modifier.fillMaxWidth(),
             )
             AppLooksSection()
+            com.wellsey.bants.SeasonalSetting()
             ChunkyButton(
                 "Sounds & vibration",
                 onClick = { nav.go(Screen.Sounds) },
