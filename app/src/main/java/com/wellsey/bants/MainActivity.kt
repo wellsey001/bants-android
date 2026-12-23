@@ -28,7 +28,7 @@ class MainActivity : FragmentActivity() {
 com.wellsey.bants.SeasonalTheme {
                 val locked by AppLock.locked.collectAsState()
                 if (locked) {
-                    com.wellsey.bants.ui.LockScreen(onUnlock = { AppLock.prompt(this) })
+                    com.wellsey.bants.ui.LockScreen(onUnlock = { AppLock.prompt(this@MainActivity) })
                     androidx.compose.runtime.LaunchedEffect(Unit) { AppLock.prompt(this@MainActivity) }
                 } else {
                     BantsRoot(openConversation)
